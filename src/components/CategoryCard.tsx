@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Heart, Shield, Users, PlusCircle, Stethoscope, Truck, Home, FileText, MinusCircle } from 'lucide-react-native';
+import { Heart, Shield, Users, PlusCircle, Stethoscope, Truck, Home, FileText, MinusCircle, Megaphone } from 'lucide-react-native';
 import { Category, CATEGORY_INFO } from '../types';
 
 interface CategoryCardProps {
@@ -19,6 +19,7 @@ const ICONS: Record<string, React.ComponentType<any>> = {
   'plus-circle': PlusCircle,
   stethoscope: Stethoscope,
   truck: Truck,
+  megaphone: Megaphone,
   home: Home,
   'file-text': FileText,
   'minus-circle': MinusCircle,

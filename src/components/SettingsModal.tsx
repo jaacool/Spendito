@@ -9,6 +9,7 @@ import { useReferenceBalances } from '../frontend/useReferenceBalances';
 import { useAiKey } from '../frontend/useAiKey';
 import { useCsvImport } from '../frontend/useCsvImport';
 import { useBackup } from '../frontend/useBackup';
+import { useAutoBackup } from '../frontend/useAutoBackup';
 import { usePayPalConnection } from '../frontend/usePayPalConnection';
 import { useCacheReset } from '../frontend/useCacheReset';
 import { ReferenceBalanceSection } from './settings/ReferenceBalanceSection';
@@ -22,22 +23,24 @@ import { settingsStyles as styles } from './settings/settingsStyles';
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  autoBackup: ReturnType<typeof useAutoBackup>;
+  onOpenRestore: () => void;
 }
 
 /**
  * Settings dialog. Only wires the logic hooks (src/frontend) to the
  * section components (src/components/settings) - no logic in here.
  */
-export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+export function SettingsModal({ isOpen, onClose, autoBackup, onOpenRestore }: SettingsModalProps) {
   const { uiScale, setUIScale } = useSettings();
   const { refreshData, setReferenceBalance, cleanupTransactions, exportDatabase } = useApp();
 
   const balances = useReferenceBalances(setReferenceBalance);
   const aiKey = useAiKey();
   const csvImport = useCsvImport(refreshData);
-  const backup = useBackup(refreshData, exportDatabase);
+  const backup = useBackup(refreshData, exportDatabase, autoBackup.startNewSeries);
   const paypal = usePayPalConnection(refreshData);
-  const cacheReset = useCacheReset(refreshData, onClose);
+  const cacheReset = useCacheReset(refreshData, onClose, autoBackup.secureCopy);
 
   useEffect(() => {
     if (isOpen) {
@@ -66,6 +69,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
             <BackupSection
               isBusy={backup.isBusy}
+              autoBackup={autoBackup.state}
+              onChooseFolder={autoBackup.chooseFolder}
+              onOpenRestore={onOpenRestore}
               onExport={backup.exportBackup}
               onImport={backup.importBackup}
               onExportDatabase={backup.exportRawDatabase}
@@ -94,12 +100,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
             <DisplaySection scale={uiScale} onScaleChange={setUIScale} />
 
-            {/* Version + Cache löschen */}
+            {/* Version + Alle Daten löschen */}
             <View style={styles.versionSection}>
               <Text style={styles.versionText}>Spendito v{appVersion}</Text>
               <Pressable style={styles.clearCacheButton} onPress={cacheReset.open}>
                 <Trash2 size={14} color="#ef4444" />
-                <Text style={styles.clearCacheText}>Cache löschen</Text>
+                <Text style={styles.clearCacheText}>Alle Daten löschen</Text>
               </Pressable>
             </View>
           </ScrollView>

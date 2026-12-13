@@ -13,6 +13,7 @@ export type ExpenseCategory =
   | 'veterinary'    // Tierarzt
   | 'foster_care'   // Foster
   | 'transport'     // Transport
+  | 'advertising'   // Vermittlung & Werbung (Vermittlungsanzeigen, Öffentlichkeitsarbeit)
   | 'administration' // Verwaltung
   | 'other_expense'; // Sonstiges
 
@@ -129,6 +130,7 @@ export const CATEGORY_INFO: Record<Category, { label: string; labelDe: string; i
   veterinary: { label: 'Veterinary', labelDe: 'Tierarzt', icon: 'stethoscope', color: '#ef4444' },
   foster_care: { label: 'Foster', labelDe: 'Foster', icon: 'home', color: '#ec4899' },
   transport: { label: 'Transport', labelDe: 'Transport', icon: 'truck', color: '#f97316' },
+  advertising: { label: 'Adoption Ads & Advertising', labelDe: 'Vermittlung & Werbung', icon: 'megaphone', color: '#0ea5e9' },
   administration: { label: 'Administration', labelDe: 'Verwaltung', icon: 'file-text', color: '#64748b' },
   other_expense: { label: 'Other', labelDe: 'Sonstiges', icon: 'minus-circle', color: '#94a3b8' },
   // Transfer
@@ -136,5 +138,5 @@ export const CATEGORY_INFO: Record<Category, { label: string; labelDe: string; i
 };
 
 export const INCOME_CATEGORIES: IncomeCategory[] = ['donation', 'protection_fee', 'membership', 'other_income'];
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['veterinary', 'foster_care', 'transport', 'administration', 'other_expense'];
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['veterinary', 'foster_care', 'transport', 'advertising', 'administration', 'other_expense'];
 export const TRANSFER_CATEGORIES: TransferCategory[] = ['transfer'];

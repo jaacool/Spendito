@@ -4,6 +4,7 @@ import { backendApiService } from './backendApi';
 import { categorizationService } from './categorization';
 import { duplicateDetectionService } from './duplicateDetection';
 import { isCountedInTotals } from './transactionFilters';
+import { reportSaved, reportSaveFailed } from './dataChanges';
 import { repairStoredTransactions, applyRestoredDescriptions } from './dataRepair';
 
 const TRANSACTIONS_KEY = '@spendito_transactions';
@@ -113,10 +114,13 @@ class StorageService {
   }
 
   private async saveTransactions(): Promise<void> {
+    const value = JSON.stringify(this.transactions);
     try {
-      await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(this.transactions));
+      await AsyncStorage.setItem(TRANSACTIONS_KEY, value);
+      reportSaved(TRANSACTIONS_KEY);
     } catch (error) {
       console.error('Failed to save transactions:', error);
+      reportSaveFailed(TRANSACTIONS_KEY, value); // visible in the BackupBanner
     }
   }
 
@@ -267,6 +271,7 @@ class StorageService {
     this.transactions = [];
     this.referenceBalances = { volksbank: null, paypal: null };
     await AsyncStorage.multiRemove([TRANSACTIONS_KEY, REFERENCE_BALANCES_KEY]);
+    reportSaved(TRANSACTIONS_KEY);
   }
 
   // --- Reference Balance Logic ---
@@ -274,6 +279,7 @@ class StorageService {
   async setReferenceBalance(account: SourceAccount, amount: number, date: string): Promise<void> {
     this.referenceBalances[account] = { amount, date };
     await AsyncStorage.setItem(REFERENCE_BALANCES_KEY, JSON.stringify(this.referenceBalances));
+    reportSaved(REFERENCE_BALANCES_KEY);
   }
 
   getReferenceBalance(account: SourceAccount): ReferenceBalance | null {

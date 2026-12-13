@@ -357,7 +357,7 @@ export class FinanzamtExportService {
           .map(cat => `
             <tr>
               <td>
-                <span class="category-badge">${getCategoryLabel(cat.category)}</span>
+                <span class="category-badge">${this.escapeHtml(getCategoryLabel(cat.category))}</span>
               </td>
               <td class="amount">${cat.count}</td>
               <td class="amount positive">${this.formatCurrency(cat.total)}</td>
@@ -392,7 +392,7 @@ export class FinanzamtExportService {
           .map(cat => `
             <tr>
               <td>
-                <span class="category-badge">${getCategoryLabel(cat.category)}</span>
+                <span class="category-badge">${this.escapeHtml(getCategoryLabel(cat.category))}</span>
               </td>
               <td class="amount">${cat.count}</td>
               <td class="amount negative">${this.formatCurrency(Math.abs(cat.total))}</td>
@@ -450,7 +450,7 @@ export class FinanzamtExportService {
           ${incomeTransactions.map(t => `
             <tr>
               <td>${format(new Date(t.date), 'dd.MM.yyyy', { locale: de })}</td>
-              <td><span class="category-badge">${getCategoryLabel(t.category)}</span></td>
+              <td><span class="category-badge">${this.escapeHtml(getCategoryLabel(t.category))}</span></td>
               <td>${this.escapeHtml(t.description)}</td>
               <td>${this.escapeHtml(t.counterparty)}</td>
               <td class="amount positive">${this.formatCurrency(t.amount)}</td>
@@ -478,7 +478,7 @@ export class FinanzamtExportService {
           ${expenseTransactions.map(t => `
             <tr>
               <td>${format(new Date(t.date), 'dd.MM.yyyy', { locale: de })}</td>
-              <td><span class="category-badge">${getCategoryLabel(t.category)}</span></td>
+              <td><span class="category-badge">${this.escapeHtml(getCategoryLabel(t.category))}</span></td>
               <td>${this.escapeHtml(t.description)}</td>
               <td>${this.escapeHtml(t.counterparty)}</td>
               <td class="amount negative">${this.formatCurrency(Math.abs(t.amount))}</td>

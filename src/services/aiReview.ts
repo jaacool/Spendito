@@ -77,6 +77,7 @@ WICHTIG:
 - Deine gesamte Antwort (insbesondere das Feld "reasoning") MUSS auf DEUTSCH sein.
 - Verwende in deiner Begründung ("reasoning") immer die DEUTSCHEN Bezeichnungen der Kategorien (z.B. "Tierarzt" statt "veterinary").
 - Für "suggestedCategory" darfst du NUR eine der unten genannten IDs verwenden.
+- "Vermittlung & Werbung" (advertising) ist für Anzeigen zur Tiervermittlung (z.B. Kleinanzeigen) und Werbung/Öffentlichkeitsarbeit.
 - Einnahmen (positiver Betrag) bekommen eine Einnahmen-Kategorie, Ausgaben (negativer Betrag) eine Ausgaben-Kategorie.
 
 Verfügbare Kategorien (ID: Deutsche Bezeichnung):

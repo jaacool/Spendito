@@ -297,6 +297,24 @@ export const settingsStyles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  autoBackupRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  autoBackupText: {
+    flexGrow: 1,
+  },
+  autoBackupStatus: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  autoBackupFolder: {
+    fontSize: 11,
+    color: '#9ca3af',
+  },
   backupButtonsContainer: {
     flexDirection: 'row',
     alignItems: 'center',

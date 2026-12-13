@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { reportSaved, reportSaveFailed } from './dataChanges';
 import { Category, CategoryRule, Transaction, INCOME_CATEGORIES, EXPENSE_CATEGORIES, TRANSFER_CATEGORIES } from '../types';
 import { duplicateDetectionService } from './duplicateDetection';
 
@@ -9,6 +10,12 @@ const RULES_CORRUPT_BACKUP_KEY = '@spendito_category_rules_corrupt_backup';
 const MAX_RULE_PRIORITY = 300;
 // Rule statistics are written at most every X ms (categorize runs hundreds of times per import)
 const SAVE_DEBOUNCE_MS = 1000;
+
+// Vermittlungsanzeigen & Werbung (Kleinanzeigen, Social-Media-Anzeigen, Flyer, ...)
+const ADVERTISING_PATTERN =
+  'anzeige|inserat|kleinanzeigen|werbung|werbe|tierheimhelden|facebook|instagram|meta platforms|google ?ads|flyer|plakat|banner';
+// Remembers that the advertising rule was added to the rules of existing users
+const ADVERTISING_RULE_MIGRATION_KEY = '@spendito_migration_advertising_rule';
 
 // Default rules for initial categorization
 const DEFAULT_RULES: Omit<CategoryRule, 'id' | 'createdAt' | 'matchCount'>[] = [
@@ -26,6 +33,7 @@ const DEFAULT_RULES: Omit<CategoryRule, 'id' | 'createdAt' | 'matchCount'>[] = [
   { pattern: 'tierarzt|tierärzt|vet|tierklinik|tiermedizin|impf|kastration|sterilisation|medikament', category: 'veterinary', priority: 100, isUserDefined: false },
   { pattern: 'pflegestelle|pflege|unterbringung|pension|foster|futter|fressnapf|zooplus', category: 'foster_care', priority: 100, isUserDefined: false },
   { pattern: 'transport|fahrt|benzin|tankstelle|flug|fähre|reise', category: 'transport', priority: 100, isUserDefined: false },
+  { pattern: ADVERTISING_PATTERN, category: 'advertising', priority: 100, isUserDefined: false },
   { pattern: 'büro|porto|druck|verwaltung|versicherung|bank|gebühr|steuer', category: 'administration', priority: 90, isUserDefined: false },
 ];
 
@@ -62,6 +70,7 @@ class CategorizationService {
         // Repair rules damaged by older versions, then ensure transfer rules exist
         if (this.repairLearnedRules()) await this.saveRules();
         await this.ensureTransferRules();
+        await this.ensureAdvertisingRule();
       } else {
         // Initialize with default rules
         this.rules = DEFAULT_RULES.map((rule, index) => ({
@@ -71,6 +80,8 @@ class CategorizationService {
           matchCount: 0,
         }));
         await this.saveRules();
+        // New installs already have the rule - no migration needed
+        await AsyncStorage.setItem(ADVERTISING_RULE_MIGRATION_KEY, 'done');
       }
     } catch (error) {
       console.error('Failed to load categorization rules:', error);
@@ -85,10 +96,13 @@ class CategorizationService {
       clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
+    const value = JSON.stringify(this.rules);
     try {
-      await AsyncStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(this.rules));
+      await AsyncStorage.setItem(RULES_STORAGE_KEY, value);
+      reportSaved(RULES_STORAGE_KEY);
     } catch (error) {
       console.error('Failed to save categorization rules:', error);
+      reportSaveFailed(RULES_STORAGE_KEY, value);
     }
   }
 
@@ -419,6 +433,29 @@ class CategorizationService {
       }
       await this.saveRules();
     }
+  }
+
+  /**
+   * One-time migration: give existing users the default rule for "Vermittlung & Werbung".
+   * Only ADDS a rule - nothing existing is changed. The flag makes sure the rule is not
+   * brought back if the user deletes it later.
+   */
+  private async ensureAdvertisingRule(): Promise<void> {
+    if (await AsyncStorage.getItem(ADVERTISING_RULE_MIGRATION_KEY)) return;
+
+    if (!this.rules.some(r => r.category === 'advertising' && !r.isUserDefined)) {
+      const rule = DEFAULT_RULES.find(r => r.category === 'advertising');
+      if (rule) {
+        this.rules.push({
+          ...rule,
+          id: `default_advertising_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          matchCount: 0,
+        });
+        await this.saveRules();
+      }
+    }
+    await AsyncStorage.setItem(ADVERTISING_RULE_MIGRATION_KEY, 'done');
   }
 
   /**

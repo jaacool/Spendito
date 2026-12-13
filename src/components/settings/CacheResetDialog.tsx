@@ -11,7 +11,7 @@ interface CacheResetDialogProps {
 }
 
 const STEPS = {
-  1: { text: 'Cache löschen?', cancel: 'Abbrechen', confirm: 'Ja', danger: false },
+  1: { text: 'Alle Daten löschen?', cancel: 'Abbrechen', confirm: 'Ja', danger: false },
   2: { text: 'Mit Aaron gesprochen?', cancel: 'Nein', confirm: 'Ja', danger: false },
   3: { text: 'LETZTE WARNUNG!', cancel: 'Abbrechen', confirm: 'LÖSCHEN!', danger: true },
 } as const;

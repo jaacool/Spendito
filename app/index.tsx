@@ -25,6 +25,9 @@ import {
 import { TransactionFilterBar } from '../src/components/home/TransactionFilterBar';
 import { TransactionList } from '../src/components/home/TransactionList';
 import { CategoryOverview } from '../src/components/home/CategoryOverview';
+import { BackupBanner } from '../src/components/backup/BackupBanner';
+import { RestoreDialog } from '../src/components/backup/RestoreDialog';
+import { useAutoBackup } from '../src/frontend/useAutoBackup';
 import { homeStyles as styles } from '../src/components/home/homeStyles';
 
 /**
@@ -52,6 +55,8 @@ export default function HomeScreen() {
   const desktopMode = isDesktop(width);
 
   const filters = useTransactionFilters(transactions, selectedCategory);
+  const autoBackup = useAutoBackup(refreshData);
+  const { restoreDialog } = autoBackup;
   const [refreshing, setRefreshing] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -124,6 +129,12 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <BackupBanner
+        notice={autoBackup.notice}
+        onAction={autoBackup.runNoticeAction}
+        onDismiss={autoBackup.dismissNotice}
+      />
+
       {/* Header - Only on Mobile */}
       {!desktopMode && (
         <View style={styles.header}>
@@ -224,7 +235,24 @@ export default function HomeScreen() {
       />
 
       {/* Settings Modal */}
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        autoBackup={autoBackup}
+        onOpenRestore={() => {
+          // Two dialogs on top of each other do not work on the phone
+          setIsSettingsOpen(false);
+          restoreDialog.open();
+        }}
+      />
+
+      <RestoreDialog
+        isOpen={restoreDialog.isOpen}
+        snapshots={restoreDialog.snapshots}
+        isRestoring={restoreDialog.isRestoring}
+        onRestore={restoreDialog.restore}
+        onClose={restoreDialog.close}
+      />
 
       {/* Finanzamt Export Modal */}
       <FinanzamtModal visible={isFinanzamtOpen} onClose={() => setIsFinanzamtOpen(false)} />

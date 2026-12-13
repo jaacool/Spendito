@@ -21,6 +21,10 @@ src/components/       UI (dumm, nur Props)
 src/frontend/         Hooks: UI-Zustand + Aufruf der Services (ein Hook pro Datei)
 src/context/          Globaler Zustand (AppContext, SettingsContext)
 src/services/         Geschäftslogik + Speicher (AsyncStorage)
+src/contracts/        Verträge der Auto-Sicherung (neue Ziel-Architektur)
+src/business/         Regeln + Ablauf der Auto-Sicherung
+src/database/         Ordnerzugriff, Merkdaten, dauerhafter Speicher
+src/composition/      Verdrahtung der Auto-Sicherung
 src/types/            Datenvertrag (Transaction, CategoryRule, ...)
 backend/              Express-Proxy für PayPal (Railway)
 ```
@@ -41,7 +45,27 @@ eigenes Projekt geplant (Repository-Interfaces in `src/contracts`, AsyncStorage-
    darüber erkannt. Identische Zeilen bekommen `__2`, `__3`, …
 5. **Regeln** (`categorization.ts`): Standardregeln werden nie durch Lernen verändert; `initialize(true)`
    lädt nur neu, setzt nie zurück.
-6. **Reparatur alter Daten** (`dataRepair.ts`): läuft bei jedem Start, idempotent.
+   Neue Standardregeln für bestehende Nutzer werden einmalig per Migration *hinzugefügt* (Flag in AsyncStorage,
+   z. B. `ensureAdvertisingRule`) – nie überschrieben, und eine vom Nutzer gelöschte Regel kommt nicht zurück.
+6. **Kategorien** (`types/index.ts`): Buchungen speichern nur den Kategorie-Schlüssel (z. B. `advertising`).
+   Neue Kategorien ändern keine gespeicherten Buchungen. Ausgaben: Tierarzt, Foster, Transport,
+   Vermittlung & Werbung (`advertising`), Verwaltung, Sonstiges.
+7. **Reparatur alter Daten** (`dataRepair.ts`): läuft bei jedem Start, idempotent.
+
+## Auto-Sicherung
+
+Browser-Speicher kann jederzeit geleert werden. Deshalb schreibt die App nach jeder Änderung (1 s Verzögerung)
+in `<gewählter Ordner>/Spendito-Sicherung` (File System Access API, nur Chrome/Edge).
+
+- **Ablauf:** `dataChanges.ts` meldet Änderungen → `business/autoBackup.ts` → `database/browserBackupFolder.ts`.
+  Jede neue Speicherstelle für App-Daten muss `reportSaved` / `reportSaveFailed` aufrufen.
+- **Dateien:** eine pro Tag und Serie (`spendito_auto_<Datum>_<Serie>.json`). Werden es weniger Buchungen, wird
+  geleert oder importiert, beginnt eine neue Serie – vollere Stände werden nie überschrieben. Leere App schreibt nie.
+- **Aufräumen:** behalten werden die neuesten 60 sowie je Monat die neueste und die größte Datei.
+- **Format:** `timestamp` und `transactionCount` müssen vor `storage` stehen (die Liste liest nur den Dateianfang).
+- **BackupBanner:** zeigt nur Probleme; Reihenfolge in `business/backupRules.ts → getBackupNotice`.
+- **Ohne Ordnerzugriff** (Firefox, Safari, Handy): Erinnerung, wenn der letzte Export älter als 7 Tage ist.
+- **„Alle Daten löschen“** löscht nur, wenn vorher eine Kopie erstellt wurde (Ordner, sonst Download).
 
 ## Plattform-Hinweise
 

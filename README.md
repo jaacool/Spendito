@@ -33,7 +33,7 @@ Eine moderne Finanz-App für Hunde-Rettungsvereine zur automatischen Kategorisie
   - PayPal: Verbindung über das Backend (`backend/`)
   - Automatische Erkennung von Bank→PayPal-Überweisungen (keine Doppelzählung)
 
-- **Finanzamt-Export** (PDF/HTML) und **Datensicherung** (Export/Import)
+- **Finanzamt-Export** (PDF/HTML) und **Datensicherung** (automatisch in einen Ordner, Export/Import)
 
 ### 🎨 Design
 

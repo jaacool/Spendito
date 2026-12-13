@@ -6,7 +6,11 @@ import { showMessage } from '../services/dialogs';
 /**
  * "Datensicherung": export / import of all app data and the raw DB export.
  */
-export function useBackup(refreshData: () => Promise<void>, exportDatabase: () => Promise<void>) {
+export function useBackup(
+  refreshData: () => Promise<void>,
+  exportDatabase: () => Promise<void>,
+  startNewSeries: () => Promise<void>
+) {
   const [isBusy, setIsBusy] = useState(false);
 
   const run = async (action: () => Promise<void>) => {
@@ -24,6 +28,8 @@ export function useBackup(refreshData: () => Promise<void>, exportDatabase: () =
   const exportBackup = () => run(() => backupService.exportData());
 
   const importBackup = () => run(async () => {
+    // The imported data must not overwrite today's automatic backup
+    await startNewSeries();
     const result = await backupService.importData();
     if (result.success) {
       await refreshData();
