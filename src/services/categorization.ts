@@ -1,13 +1,13 @@
+// File: src/services/categorization.ts
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reportSaved, reportSaveFailed } from './dataChanges';
-import { Category, CategoryRule, Transaction, INCOME_CATEGORIES, EXPENSE_CATEGORIES, TRANSFER_CATEGORIES } from '../types';
+import { Category, CategoryRule, Transaction, EXPENSE_CATEGORIES, TRANSFER_CATEGORIES } from '../types';
 import { duplicateDetectionService } from './duplicateDetection';
+import { LearnedMatch, cleanLearnedRule, isPayPalFee, learnRule, matchLearnedRule } from '../business/learnedRules';
 
 const RULES_STORAGE_KEY = '@spendito_category_rules';
 // Unreadable rules are parked here instead of being overwritten by the defaults
 const RULES_CORRUPT_BACKUP_KEY = '@spendito_category_rules_corrupt_backup';
-// Learned rules can be boosted, but never above this priority
-const MAX_RULE_PRIORITY = 300;
 // Rule statistics are written at most every X ms (categorize runs hundreds of times per import)
 const SAVE_DEBOUNCE_MS = 1000;
 
@@ -36,6 +36,17 @@ const DEFAULT_RULES: Omit<CategoryRule, 'id' | 'createdAt' | 'matchCount'>[] = [
   { pattern: ADVERTISING_PATTERN, category: 'advertising', priority: 100, isUserDefined: false },
   { pattern: 'büro|porto|druck|verwaltung|versicherung|bank|gebühr|steuer', category: 'administration', priority: 90, isUserDefined: false },
 ];
+
+// How sure a match is. Below 0.7 the app shows "Unsicher".
+const CONFIDENCE = { personAndText: 0.95, person: 0.85, text: 0.75, keyword: 0.85, weakText: 0.5 };
+
+function matchesKeywords(rule: CategoryRule, description: string): boolean {
+  try {
+    return new RegExp(rule.pattern, 'i').test(description);
+  } catch {
+    return false; // Invalid regex, skip
+  }
+}
 
 class CategorizationService {
   private rules: CategoryRule[] = [];
@@ -117,93 +128,50 @@ class CategorizationService {
     }, SAVE_DEBOUNCE_MS);
   }
 
+  /**
+   * Find the category of a booking. Order, most reliable first:
+   *   1. PayPal fees and transfers between own accounts
+   *   2. learned rules that fit the person
+   *   3. default keywords ("Tierarzt", "Spende", ...)
+   *   4. learned rules that fit the text - with only one word it stays "Unsicher"
+   */
   categorize(
     description: string, 
     amount: number, 
     counterparty?: string
   ): { category: Category; confidence: number } {
-    const normalizedDesc = description.toLowerCase();
-    const normalizedCounterparty = counterparty?.toLowerCase() || '';
-    const isExpense = amount < 0;
-    const absAmount = Math.abs(amount);
-    
-    // Sort rules by priority (highest first)
-    const sortedRules = [...this.rules].sort((a, b) => b.priority - a.priority);
-    
-    for (const rule of sortedRules) {
-      try {
-        // Multi-factor matching: Keywords + Counterparty + Amount
-        let descriptionMatch = false;
-        let counterpartyMatch = false;
-        let amountMatch = true; // Default true, only false if range specified and outside
-        
-        // 1. Check description pattern
-        const descRegex = new RegExp(rule.pattern, 'i');
-        descriptionMatch = descRegex.test(normalizedDesc);
-        
-        // 2. Check counterparty pattern (if specified)
-        if (rule.counterpartyPattern && normalizedCounterparty) {
-          const counterpartyRegex = new RegExp(rule.counterpartyPattern, 'i');
-          counterpartyMatch = counterpartyRegex.test(normalizedCounterparty);
-        }
-        
-        // 3. Check amount range (if specified)
-        if (rule.minAmount !== undefined && absAmount < rule.minAmount) {
-          amountMatch = false;
-        }
-        if (rule.maxAmount !== undefined && absAmount > rule.maxAmount) {
-          amountMatch = false;
-        }
-        
-        // Match if: (description OR counterparty) AND amount
-        const hasMatch = (descriptionMatch || counterpartyMatch) && amountMatch;
-        
-        if (hasMatch) {
-          // Transfer category can match any transaction type
-          const isTransferCategory = TRANSFER_CATEGORIES.includes(rule.category as any);
-          if (isTransferCategory) {
-            rule.matchCount++;
-            this.scheduleSave();
-            
-            // Boost confidence if multiple factors matched
-            let confidenceBoost = 0;
-            if (descriptionMatch) confidenceBoost += 0.1;
-            if (counterpartyMatch) confidenceBoost += 0.15;
-            if (rule.amountStats) confidenceBoost += 0.1;
-            
-            const confidence = Math.min(
-              0.5 + (rule.matchCount * 0.05) + (rule.priority / 200) + confidenceBoost,
-              0.99
-            );
-            return { category: rule.category, confidence };
-          }
-          
-          // Check if category type matches transaction type
-          const isExpenseCategory = EXPENSE_CATEGORIES.includes(rule.category as any);
-          if (isExpense === isExpenseCategory) {
-            // Increase match count for learning
-            rule.matchCount++;
-            this.scheduleSave();
-            
-            // Confidence based on: match count + priority + multi-factor boost
-            let confidenceBoost = 0;
-            if (descriptionMatch) confidenceBoost += 0.1;
-            if (counterpartyMatch) confidenceBoost += 0.15; // Counterparty is strong signal
-            if (rule.amountStats) confidenceBoost += 0.1; // Amount learning active
-            
-            const confidence = Math.min(
-              0.5 + (rule.matchCount * 0.05) + (rule.priority / 200) + confidenceBoost,
-              0.99
-            );
-            return { category: rule.category, confidence };
-          }
-        }
-      } catch (e) {
-        // Invalid regex, skip
-        continue;
-      }
+    if (isPayPalFee(description, amount)) {
+      return { category: 'administration', confidence: 0.95 };
     }
-    
+
+    const isExpense = amount < 0;
+    const fitsDirection = (category: Category) =>
+      TRANSFER_CATEGORIES.includes(category as any) ||
+      isExpense === EXPENSE_CATEGORIES.includes(category as any);
+    const rules = this.rules
+      .filter(rule => fitsDirection(rule.category))
+      .sort((a, b) => b.priority - a.priority);
+    const defaults = rules.filter(rule => !rule.isUserDefined && matchesKeywords(rule, description));
+    const learned = rules
+      .filter(rule => rule.isUserDefined)
+      .map(rule => ({ rule, match: matchLearnedRule(rule, description, amount, counterparty) }));
+    const learnedBy = (match: LearnedMatch) => learned.find(entry => entry.match === match)?.rule;
+
+    const candidates: [CategoryRule | undefined, number][] = [
+      [defaults.find(rule => rule.category === 'transfer'), CONFIDENCE.keyword],
+      [learnedBy('person-and-text'), CONFIDENCE.personAndText],
+      [learnedBy('person'), CONFIDENCE.person],
+      [defaults[0], CONFIDENCE.keyword],
+      [learnedBy('text'), CONFIDENCE.text],
+      [learnedBy('weak-text'), CONFIDENCE.weakText],
+    ];
+    for (const [rule, confidence] of candidates) {
+      if (!rule) continue;
+      rule.matchCount++;
+      this.scheduleSave();
+      return { category: rule.category, confidence };
+    }
+
     // Default category based on transaction type
     return {
       category: isExpense ? 'other_expense' : 'other_income',
@@ -241,124 +209,7 @@ class CategorizationService {
     amount?: number,
     counterparty?: string
   ): Promise<void> {
-    // Extract keywords from description
-    const words = description.toLowerCase()
-      .replace(/[^a-zäöüß\s]/g, '')
-      .split(/\s+/)
-      .filter(word => word.length > 3);
-    
-    // Extract counterparty keywords (sender/receiver)
-    const counterpartyWords = counterparty ? counterparty.toLowerCase()
-      .replace(/[^a-zäöüß\s]/g, '')
-      .split(/\s+/)
-      .filter(word => word.length > 3) : [];
-    
-    // Without any keyword there is nothing to learn - an amount alone is no signal
-    // (it used to create a ".*" rule that took over every booking with a similar amount)
-    if (words.length === 0 && counterpartyWords.length === 0) return;
-    
-    // Create patterns. Without description words the rule may only match by counterparty:
-    // "(?!)" is a regex that never matches.
-    const pattern = words.length > 0 ? words.slice(0, 3).join('|') : '(?!)';
-    const counterpartyPattern = counterpartyWords.length > 0 ? counterpartyWords.slice(0, 2).join('|') : undefined;
-    
-    // A newer correction wins: drop learned rules with the same keywords but another category
-    this.rules = this.rules.filter(r =>
-      !(r.isUserDefined && r.category !== correctCategory &&
-        r.pattern === pattern && r.counterpartyPattern === counterpartyPattern)
-    );
-    
-    // Check if a similar LEARNED rule exists (by category + pattern OR counterparty).
-    // Default rules are never changed - otherwise e.g. the "Spende" rule got an amount
-    // range and donations outside of it were no longer recognized.
-    const existingRule = this.rules.find(r => 
-      r.isUserDefined &&
-      r.category === correctCategory && (
-        words.some(w => r.pattern.split('|').includes(w)) ||
-        (counterpartyPattern && r.counterpartyPattern && 
-         counterpartyWords.some(w => r.counterpartyPattern!.split('|').includes(w)))
-      )
-    );
-    
-    if (existingRule) {
-      // Boost existing rule
-      existingRule.priority = Math.min(existingRule.priority + 10, MAX_RULE_PRIORITY);
-      existingRule.matchCount++;
-      
-      // Update counterparty pattern if we have new info
-      if (counterpartyPattern && !existingRule.counterpartyPattern) {
-        existingRule.counterpartyPattern = counterpartyPattern;
-      } else if (counterpartyPattern && existingRule.counterpartyPattern) {
-        // Merge patterns (avoid duplicates)
-        const existingParts = existingRule.counterpartyPattern.split('|');
-        const newParts = counterpartyPattern.split('|').filter(p => !existingParts.includes(p));
-        if (newParts.length > 0) {
-          existingRule.counterpartyPattern = [...existingParts, ...newParts].join('|');
-        }
-      }
-      
-      // Dynamic amount learning: Track last N amounts
-      if (amount !== undefined) {
-        const absAmount = Math.abs(amount);
-        
-        if (!existingRule.amountStats) {
-          existingRule.amountStats = {
-            amounts: [absAmount],
-            min: absAmount,
-            max: absAmount,
-            avg: absAmount,
-          };
-        } else {
-          // Keep last 10 amounts for dynamic range calculation
-          existingRule.amountStats.amounts.push(absAmount);
-          if (existingRule.amountStats.amounts.length > 10) {
-            existingRule.amountStats.amounts.shift();
-          }
-          
-          // Recalculate stats
-          const amounts = existingRule.amountStats.amounts;
-          existingRule.amountStats.min = Math.min(...amounts);
-          existingRule.amountStats.max = Math.max(...amounts);
-          existingRule.amountStats.avg = amounts.reduce((a, b) => a + b, 0) / amounts.length;
-        }
-        
-        // Update min/max with 20% tolerance from observed range
-        const stats = existingRule.amountStats;
-        const range = stats.max - stats.min;
-        const tolerance = Math.max(range * 0.2, stats.avg * 0.15); // 20% of range or 15% of avg
-        existingRule.minAmount = Math.floor(stats.min - tolerance);
-        existingRule.maxAmount = Math.ceil(stats.max + tolerance);
-      }
-    } else {
-      // Create new rule with initial amount stats
-      const newRule: CategoryRule = {
-        id: `rule_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        pattern,
-        counterpartyPattern,
-        category: correctCategory,
-        priority: 150, // User rules have higher priority
-        matchCount: 1,
-        createdAt: new Date().toISOString(),
-        isUserDefined: true,
-      };
-      
-      // Initialize amount stats if amount provided
-      if (amount !== undefined) {
-        const absAmount = Math.abs(amount);
-        newRule.amountStats = {
-          amounts: [absAmount],
-          min: absAmount,
-          max: absAmount,
-          avg: absAmount,
-        };
-        // Initial range: ±20%
-        newRule.minAmount = Math.floor(absAmount * 0.8);
-        newRule.maxAmount = Math.ceil(absAmount * 1.2);
-      }
-      
-      this.rules.push(newRule);
-    }
-    
+    this.rules = learnRule(this.rules, { description, category: correctCategory, amount, counterparty });
     await this.saveRules();
   }
 
@@ -384,7 +235,7 @@ class CategorizationService {
   /**
    * Repair rules written by older versions (idempotent, returns true if changed):
    *  - default rules got amount ranges and ever growing priority from learning
-   *  - learned rules without keywords used the pattern ".*" (matches everything)
+   *  - learned rules contained words like "paypal" or "securego" (matched almost everything)
    */
   private repairLearnedRules(): boolean {
     let changed = false;
@@ -402,10 +253,10 @@ class CategorizationService {
           changed = true;
           continue;
         }
-      } else if (rule.pattern === '.*') {
-        changed = true;
-        // Keep it only if it can still match by counterparty
-        if (rule.counterpartyPattern) repaired.push({ ...rule, pattern: '(?!)' });
+      } else {
+        const cleaned = cleanLearnedRule(rule);
+        if (cleaned !== rule) changed = true;
+        if (cleaned) repaired.push(cleaned);
         continue;
       }
       repaired.push(rule);

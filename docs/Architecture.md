@@ -22,7 +22,7 @@ src/frontend/         Hooks: UI-Zustand + Aufruf der Services (ein Hook pro Date
 src/context/          Globaler Zustand (AppContext, SettingsContext)
 src/services/         Geschäftslogik + Speicher (AsyncStorage)
 src/contracts/        Verträge der Auto-Sicherung (neue Ziel-Architektur)
-src/business/         Regeln + Ablauf der Auto-Sicherung
+src/business/         Regeln + Ablauf der Auto-Sicherung, gelernte Regeln (learnedRules.ts)
 src/database/         Ordnerzugriff, Merkdaten, dauerhafter Speicher
 src/composition/      Verdrahtung der Auto-Sicherung
 src/types/            Datenvertrag (Transaction, CategoryRule, ...)
@@ -47,6 +47,11 @@ eigenes Projekt geplant (Repository-Interfaces in `src/contracts`, AsyncStorage-
    lädt nur neu, setzt nie zurück.
    Neue Standardregeln für bestehende Nutzer werden einmalig per Migration *hinzugefügt* (Flag in AsyncStorage,
    z. B. `ensureAdvertisingRule`) – nie überschrieben, und eine vom Nutzer gelöschte Regel kommt nicht zurück.
+   **Gelernte Regeln** (`business/learnedRules.ts`): nichtssagende Wörter („PayPal“, „SecureGo“, „Hund“ …) werden
+   weder gelernt noch verglichen; nur ganze Wörter zählen; eine Person braucht zwei passende Namensteile;
+   verschiedene Personen werden nie in einer Regel zusammengelegt. Reihenfolge: Person → Standard-Stichwort → Text.
+   Passt nur ein Wort, bleibt die Buchung „Unsicher“. PayPal-Gebühren sind immer Verwaltung und lehren nichts.
+   Alte Regeln werden beim Start bereinigt (`cleanLearnedRule`).
 6. **Kategorien** (`types/index.ts`): Buchungen speichern nur den Kategorie-Schlüssel (z. B. `advertising`).
    Neue Kategorien ändern keine gespeicherten Buchungen. Ausgaben: Tierarzt, Foster, Transport,
    Vermittlung & Werbung (`advertising`), Verwaltung, Sonstiges.
