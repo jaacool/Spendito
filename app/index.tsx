@@ -28,6 +28,11 @@ import { CategoryOverview } from '../src/components/home/CategoryOverview';
 import { BackupBanner } from '../src/components/backup/BackupBanner';
 import { RestoreDialog } from '../src/components/backup/RestoreDialog';
 import { useAutoBackup } from '../src/frontend/useAutoBackup';
+import { useSetupGuide } from '../src/frontend/useSetupGuide';
+import { SetupGuideDialog } from '../src/components/setup/SetupGuideDialog';
+import { setupGuideService } from '../src/composition/setupGuide';
+import { autoBackupService } from '../src/composition/autoBackup';
+import { backupService } from '../src/services/backup';
 import { homeStyles as styles } from '../src/components/home/homeStyles';
 
 /**
@@ -57,6 +62,14 @@ export default function HomeScreen() {
   const filters = useTransactionFilters(transactions, selectedCategory);
   const autoBackup = useAutoBackup(refreshData);
   const { restoreDialog } = autoBackup;
+  const setupGuide = useSetupGuide({
+    service: setupGuideService,
+    backupPhase: autoBackup.state.phase,
+    pickFile: () => backupService.pickFile(),
+    chooseFolder: () => autoBackupService.chooseFolder(),
+    startNewSeries: autoBackup.startNewSeries,
+    refreshData,
+  });
   const [refreshing, setRefreshing] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -252,6 +265,20 @@ export default function HomeScreen() {
         isRestoring={restoreDialog.isRestoring}
         onRestore={restoreDialog.restore}
         onClose={restoreDialog.close}
+      />
+
+      <SetupGuideDialog
+        isOpen={setupGuide.isOpen}
+        step={setupGuide.step}
+        stepNumber={setupGuide.stepNumber}
+        stepCount={setupGuide.stepCount}
+        isBusy={setupGuide.isBusy}
+        error={setupGuide.error}
+        isSent={setupGuide.isSent}
+        transactionCount={setupGuide.transactionCount}
+        onNext={setupGuide.runStep}
+        onBack={setupGuide.goBack}
+        onPostpone={setupGuide.postpone}
       />
 
       {/* Finanzamt Export Modal */}

@@ -22,7 +22,7 @@ src/frontend/         Hooks: UI-Zustand + Aufruf der Services (ein Hook pro Date
 src/context/          Globaler Zustand (AppContext, SettingsContext)
 src/services/         Geschäftslogik + Speicher (AsyncStorage)
 src/contracts/        Verträge der Auto-Sicherung (neue Ziel-Architektur)
-src/business/         Regeln + Ablauf der Auto-Sicherung, gelernte Regeln (learnedRules.ts)
+src/business/         Regeln + Ablauf der Auto-Sicherung, gelernte Regeln (learnedRules.ts), Einrichtungshilfe
 src/database/         Ordnerzugriff, Merkdaten, dauerhafter Speicher
 src/composition/      Verdrahtung der Auto-Sicherung
 src/types/            Datenvertrag (Transaction, CategoryRule, ...)
@@ -81,3 +81,18 @@ in `<gewählter Ordner>/Spendito-Sicherung` (File System Access API, nur Chrome/
 
 Pflicht-Umgebungsvariablen: `ALLOWED_ORIGINS`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`.
 Login-Nonces liegen im Speicher → genau eine Instanz betreiben.
+
+## Einrichtungshilfe und Übergabe
+
+Einmaliges Schritt-für-Schritt-Fenster (`SetupGuideDialog`) nach dem Öffnen: sichern → Mail → Datei laden →
+Ordner wählen. Kommt bei jedem Start, bis es abgeschlossen ist („Später“ schließt nur bis zum nächsten Start),
+danach nie wieder. Läuft am 1.3.2027 ab und kann dann samt Übergabe entfernt werden.
+
+- **Ablauf:** `useSetupGuide` → `business/setupGuide.ts`. Nur die vorbereitete Datei wird angenommen (Zeitstempel + Anzahl).
+- **Nichts geht verloren:** `business/handoverMerge.ts` behält neue Buchungen, eigene Bestätigungen und neuere Kontostände.
+- **Übergabe:** Stand vorher und nachher wird im Browser verschlüsselt (AES-256 + RSA) und auf dem Backend abgelegt
+  (`handover-routes.ts`, Temp-Ordner: nach Neustart oder 30 Tagen weg). Der private Schlüssel liegt nur in
+  `~/.spendito/uebergabe.json` auf Aarons Mac.
+- **Abholen + Vergleichen:** `node scripts/uebergabe.mjs <vorbereitete-datei.json>` → `kundendaten/uebergabe/`.
+- **Signal:** Zum Schluss antwortet die Nutzerin auf Aarons Mail mit „Fertig“. Aarons Mail-App erkennt die Antwort
+  (Wiedervorlage), danach wird abgeholt und verglichen. Kein Dauerlauf, kein Mailversand durch den Server.

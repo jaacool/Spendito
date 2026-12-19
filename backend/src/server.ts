@@ -4,13 +4,14 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import { ALLOWED_ORIGINS, isAllowedOrigin } from './config.js';
+import handoverRoutes from './handover-routes.js';
 import paypalRoutes from './paypal-routes.js';
 
 /**
  * Spendito backend - stateless PayPal OAuth/reporting proxy.
  *
  * The former FinTS/Volksbank integration and its SQLite storage were removed;
- * the server stores no user data at all.
+ * the server stores no readable user data (see handover-routes.ts for encrypted backups).
  */
 
 const app = express();
@@ -30,6 +31,9 @@ app.use(
     maxAge: 600,
   })
 );
+
+// Before the general size limit: encrypted backups are larger
+app.use('/api/handover', handoverRoutes);
 
 app.use(express.json({ limit: '100kb' }));
 

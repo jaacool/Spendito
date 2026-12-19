@@ -18,7 +18,7 @@ interface DirectoryHandle extends FileSystemDirectoryHandle {
   requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
   values(): AsyncIterableIterator<FileSystemHandle>;
 }
-type DirectoryPicker = (options: { id: string; mode: 'readwrite' }) => Promise<DirectoryHandle>;
+type DirectoryPicker = (options: { id: string; mode: 'readwrite'; startIn: 'documents' }) => Promise<DirectoryHandle>;
 
 const getPicker = (): DirectoryPicker | undefined =>
   typeof window === 'undefined' ? undefined : (window as any).showDirectoryPicker?.bind(window);
@@ -74,7 +74,7 @@ export class BrowserBackupFolder implements BackupFolder {
     return this.guard(async () => {
       let picked: DirectoryHandle;
       try {
-        picked = await getPicker()!({ id: 'spendito', mode: 'readwrite' });
+        picked = await getPicker()!({ id: 'spendito', mode: 'readwrite', startIn: 'documents' });
       } catch (error) {
         if ((error as { name?: string }).name === 'AbortError') return false;
         throw error;

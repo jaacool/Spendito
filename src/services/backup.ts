@@ -106,30 +106,34 @@ class BackupService implements BackupSource {
     await Sharing.shareAsync(fileUri, { mimeType });
   }
 
-  /**
-   * Importiert Daten aus einer JSON-Datei
-   */
-  async importData(): Promise<{ success: boolean; message: string }> {
+  /** Opens the file picker. Returns null if cancelled. */
+  async pickFile(): Promise<string | null> {
     const result = await DocumentPicker.getDocumentAsync({
       type: 'application/json',
       copyToCacheDirectory: true,
     });
-    if (result.canceled) {
-      return { success: false, message: 'Import abgebrochen' };
-    }
+    if (result.canceled) return null;
 
     const asset = result.assets[0];
-    let jsonContent: string;
     try {
       if (Platform.OS === 'web') {
-        jsonContent = asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text();
-      } else {
-        jsonContent = await FileSystem.readAsStringAsync(asset.uri, {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
+        return asset.file ? await asset.file.text() : await (await fetch(asset.uri)).text();
       }
+      return await FileSystem.readAsStringAsync(asset.uri, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
     } catch {
       throw new Error('Die Datei konnte nicht gelesen werden.');
+    }
+  }
+
+  /**
+   * Importiert Daten aus einer JSON-Datei
+   */
+  async importData(): Promise<{ success: boolean; message: string }> {
+    const jsonContent = await this.pickFile();
+    if (jsonContent === null) {
+      return { success: false, message: 'Import abgebrochen' };
     }
 
     const count = await this.writeBackupToStorage(jsonContent);
