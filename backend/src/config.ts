@@ -40,3 +40,22 @@ export const PAYPAL_CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET || '';
 export const BACKEND_URL = process.env.RAILWAY_PUBLIC_DOMAIN
   ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
   : `http://localhost:${process.env.PORT || 3001}`;
+
+/** Whole number from an environment variable, otherwise the default */
+function parseLimit(raw: string | undefined, fallback: number): number {
+  const value = Number(raw);
+  return raw && Number.isInteger(value) && value >= 0 ? value : fallback;
+}
+
+// KI-Zugang: approved devices use the AI with this key (see access-routes.ts, ai-routes.ts)
+export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+export const GEMINI_API_URL = process.env.GEMINI_API_URL || 'https://generativelanguage.googleapis.com';
+// SHA-256 of the owner's token (scripts/freigabe.mjs prints it)
+export const ACCESS_ADMIN_TOKEN_HASH = (process.env.ACCESS_ADMIN_TOKEN_HASH || '').trim().toLowerCase();
+export const ACCESS_NOTIFY_URL = process.env.ACCESS_NOTIFY_URL || '';
+// AI requests per day (one request = up to 40 bookings)
+export const AI_DEVICE_LIMIT = parseLimit(process.env.AI_DEVICE_LIMIT, 100);
+export const AI_TOTAL_LIMIT = parseLimit(process.env.AI_TOTAL_LIMIT, 300);
+// Without key or owner nobody could be approved -> the app then only offers an own key
+export const AI_SHARED_ENABLED = !!GEMINI_API_KEY && /^[0-9a-f]{64}$/.test(ACCESS_ADMIN_TOKEN_HASH);

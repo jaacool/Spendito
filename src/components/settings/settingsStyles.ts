@@ -535,6 +535,7 @@ export const settingsStyles = StyleSheet.create({
   },
   keyInput: {
     flex: 1,
+    minWidth: 0,
     height: 40,
     backgroundColor: '#ffffff',
     borderWidth: 1,
@@ -578,5 +579,47 @@ export const settingsStyles = StyleSheet.create({
   },
   deleteKeyButton: {
     padding: 4,
+  },
+  // KI-Zugang styles
+  accessForm: {
+    gap: 8,
+  },
+  accessNameInput: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 40,
+    width: '100%',
+  },
+  accessRequestButton: {
+    height: 40,
+  },
+  accessPendingBox: {
+    flexWrap: 'wrap',
+    gap: 8,
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+  },
+  accessPendingText: {
+    color: '#92400e',
+  },
+  accessBlockedBox: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  accessErrorText: {
+    color: '#b91c1c',
+  },
+  ownKeyLink: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  ownKeyLinkText: {
+    fontSize: 12,
+    color: '#6b7280',
+    textDecorationLine: 'underline',
+  },
+  ownKeyRow: {
+    marginTop: 10,
   },
 });

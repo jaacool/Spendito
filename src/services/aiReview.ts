@@ -3,7 +3,7 @@
  * AI Review Service - Categorization Review with Google Gemini
  *
  * Sends uncertain bookings to Gemini and asks for a better category.
- * Falls back to the local rules when no API key is set or the AI fails -
+ * Falls back to the local rules when there is no own key/KI-Zugang or the AI fails -
  * in that case the result says so (`source` / `notice`), it never fails silently.
  */
 
@@ -12,9 +12,12 @@ import { categorizationService } from './categorization';
 import { duplicateDetectionService } from './duplicateDetection';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { secureStorageService } from './secureStorage';
+import { aiAccess } from '../composition/aiAccess';
+import { AiAccessError } from '../contracts/aiAccess';
 
-// Gemini model used for the review
-const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+// Gemini model used with an own key (2.5 is closed for new Google projects).
+// With the KI-Zugang the backend chooses the model.
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 // Bookings per AI request - large prompts get cut off answers
 const BATCH_SIZE = 40;
 
@@ -132,29 +135,39 @@ Behalte die aktuelle Kategorie bei, wenn sie korrekt erscheint.`;
   }
 
   /**
-   * Review transactions using Gemini, batch by batch
+   * How to reach the AI: own key first, then the KI-Zugang of this device. Null = no AI.
    */
-  async reviewTransactions(transactions: Transaction[]): Promise<ReviewOutcome> {
+  private async getGenerator(): Promise<((prompt: string) => Promise<string>) | null> {
     const apiKey = await secureStorageService.getApiKey();
-    if (!apiKey) {
-      return {
-        results: this.ruleBasedReview(transactions),
-        source: 'rules',
-        notice: 'Kein KI-Schlüssel hinterlegt – die Prüfung nutzt die gelernten Regeln. Den Schlüssel kannst du in den Einstellungen eintragen.',
-      };
-    }
-
-    try {
+    if (apiKey) {
       const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
         model: GEMINI_MODEL,
         generationConfig: { responseMimeType: 'application/json' },
       });
+      return async prompt => (await model.generateContent(prompt)).response.text();
+    }
+    const { status } = await aiAccess.getState();
+    return status === 'approved' ? prompt => aiAccess.generate(prompt) : null;
+  }
+
+  /**
+   * Review transactions using Gemini, batch by batch
+   */
+  async reviewTransactions(transactions: Transaction[]): Promise<ReviewOutcome> {
+    try {
+      const generate = await this.getGenerator();
+      if (!generate) {
+        return {
+          results: this.ruleBasedReview(transactions),
+          source: 'rules',
+          notice: 'Ohne KI geprüft. Zugang: Einstellungen › KI Analyse',
+        };
+      }
 
       const results: ReviewResult[] = [];
       for (let i = 0; i < transactions.length; i += BATCH_SIZE) {
         const batch = transactions.slice(i, i + BATCH_SIZE);
-        const response = await model.generateContent(this.generateReviewPrompt(batch));
-        const parsed = JSON.parse(response.response.text());
+        const parsed = JSON.parse(await generate(this.generateReviewPrompt(batch)));
         const reviews: any[] = Array.isArray(parsed?.reviews) ? parsed.reviews : [];
 
         for (const tx of batch) {
@@ -187,6 +200,7 @@ Behalte die aktuelle Kategorie bei, wenn sie korrekt erscheint.`;
    * Turn technical API errors into a German hint for the user.
    */
   private translateError(error: any): string {
+    if (error instanceof AiAccessError) return `${error.message} Es wurden die gelernten Regeln verwendet.`;
     const message = String(error?.message || '');
     if (/api key|API_KEY|permission|401|403/i.test(message)) {
       return 'Der KI-Schlüssel wurde abgelehnt. Bitte prüfe ihn in den Einstellungen. Es wurden die gelernten Regeln verwendet.';

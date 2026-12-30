@@ -3,21 +3,27 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
-import { ALLOWED_ORIGINS, isAllowedOrigin } from './config.js';
+import { AI_SHARED_ENABLED, ALLOWED_ORIGINS, isAllowedOrigin } from './config.js';
+import { sendAccessPage } from './access-page.js';
+import accessRoutes from './access-routes.js';
+import aiRoutes from './ai-routes.js';
 import handoverRoutes from './handover-routes.js';
 import paypalRoutes from './paypal-routes.js';
 
 /**
- * Spendito backend - stateless PayPal OAuth/reporting proxy.
+ * Spendito backend - PayPal OAuth/reporting proxy and shared AI access.
  *
  * The former FinTS/Volksbank integration and its SQLite storage were removed;
- * the server stores no readable user data (see handover-routes.ts for encrypted backups).
+ * the server stores no bookings in readable form (see handover-routes.ts for encrypted backups,
+ * access-store.ts for the list of approved devices).
  */
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.disable('x-powered-by');
+// Railway's proxy adds the visitor's address as the last entry (used for the request limit)
+app.set('trust proxy', 1);
 
 // CORS: only allow-listed frontend origins. Requests without an Origin header
 // (health checks, server-to-server) are not affected by CORS anyway.
@@ -27,7 +33,7 @@ app.use(
       callback(null, !origin || isAllowedOrigin(origin));
     },
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     maxAge: 600,
   })
 );
@@ -44,6 +50,11 @@ app.get('/health', (_req, res) => {
 
 // PayPal routes
 app.use('/api/paypal', paypalRoutes);
+
+// KI-Zugang: request + approval, AI requests of approved devices
+app.get('/freigabe', sendAccessPage);
+app.use('/api/access', accessRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Unknown routes
 app.use((_req: Request, res: Response) => {
@@ -62,6 +73,7 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 
 app.listen(PORT, () => {
   console.log(`🚀 Spendito Backend running on port ${PORT}`);
+  console.log(`🤖 Shared AI access: ${AI_SHARED_ENABLED ? 'on' : 'off'}`);
   if (ALLOWED_ORIGINS.length === 0) {
     console.warn('⚠️  ALLOWED_ORIGINS is not set - browser requests from the web app will be rejected (CORS).');
   } else {

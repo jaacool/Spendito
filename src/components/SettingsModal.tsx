@@ -6,6 +6,8 @@ import Constants from 'expo-constants';
 import { useSettings } from '../context/SettingsContext';
 import { useApp } from '../context/AppContext';
 import { useReferenceBalances } from '../frontend/useReferenceBalances';
+import { aiAccess } from '../composition/aiAccess';
+import { useAiAccess } from '../frontend/useAiAccess';
 import { useAiKey } from '../frontend/useAiKey';
 import { useCsvImport } from '../frontend/useCsvImport';
 import { useBackup } from '../frontend/useBackup';
@@ -37,6 +39,7 @@ export function SettingsModal({ isOpen, onClose, autoBackup, onOpenRestore }: Se
 
   const balances = useReferenceBalances(setReferenceBalance);
   const aiKey = useAiKey();
+  const access = useAiAccess(aiAccess, isOpen);
   const csvImport = useCsvImport(refreshData);
   const backup = useBackup(refreshData, exportDatabase, autoBackup.startNewSeries);
   const paypal = usePayPalConnection(refreshData);
@@ -96,6 +99,14 @@ export function SettingsModal({ isOpen, onClose, autoBackup, onOpenRestore }: Se
               onKeyInputChange={aiKey.setKeyInput}
               onSave={aiKey.save}
               onDelete={aiKey.remove}
+              access={{
+                state: access.state,
+                name: access.name,
+                isSending: access.isSending,
+                error: access.error,
+                onNameChange: access.setName,
+                onRequest: access.request,
+              }}
             />
 
             <DisplaySection scale={uiScale} onScaleChange={setUIScale} />

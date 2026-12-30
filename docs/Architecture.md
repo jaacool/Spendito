@@ -1,6 +1,6 @@
 # Spendito – Architektur
 
-Kurzüberblick für Entwickler und KI-Agenten. Stand: Oktober 2026.
+Kurzüberblick für Entwickler und KI-Agenten. Stand: Dezember 2026.
 
 ## Datenquellen
 
@@ -26,7 +26,7 @@ src/business/         Regeln + Ablauf der Auto-Sicherung, gelernte Regeln (learn
 src/database/         Ordnerzugriff, Merkdaten, dauerhafter Speicher
 src/composition/      Verdrahtung der Auto-Sicherung
 src/types/            Datenvertrag (Transaction, CategoryRule, ...)
-backend/              Express-Proxy für PayPal (Railway)
+backend/              Express-Proxy für PayPal, KI-Zugang (Railway)
 ```
 
 Abweichung von der Ziel-Architektur (`src/contracts`, `src/business`, `src/database`):
@@ -81,6 +81,23 @@ in `<gewählter Ordner>/Spendito-Sicherung` (File System Access API, nur Chrome/
 
 Pflicht-Umgebungsvariablen: `ALLOWED_ORIGINS`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`.
 Login-Nonces liegen im Speicher → genau eine Instanz betreiben.
+
+## KI-Zugang
+
+Besucher nutzen die KI mit Aarons Gemini-Schlüssel, ohne ihn zu sehen. Jedes Gerät wird einzeln freigegeben.
+
+- **Ablauf:** Einstellungen → „Zugang anfragen“ (Name) → Gerät bekommt zufälligen Token + Code → Aaron gibt auf
+  `<backend>/freigabe` frei → App merkt es (Abfrage alle 10 s, solange die Einstellungen offen sind).
+- **Gerät statt IP:** IP-Adressen wechseln und werden geteilt. Anderer Browser oder gelöschte Browserdaten = neue Anfrage.
+- **Reihenfolge** (`aiReview.ts → getGenerator`): eigener Schlüssel → KI-Zugang → nur gelernte Regeln.
+- **Code:** App `contracts/aiAccess.ts`, `database/aiAccessGateway.ts`, `frontend/useAiAccess.ts`, `AiAccessBox`;
+  Backend `access-routes.ts`, `access-store.ts`, `access-page.ts`, `ai-routes.ts`.
+- **Limits:** 100 KI-Anfragen pro Gerät und Tag, 300 insgesamt (1 Anfrage = bis 40 Buchungen, Tageswechsel UTC);
+  5 Zugangsanfragen pro Stunde und IP. Änderbar über `AI_DEVICE_LIMIT`, `AI_TOTAL_LIMIT`.
+- **Railway:** braucht `GEMINI_API_KEY` und `ACCESS_ADMIN_TOKEN_HASH`; fehlt einer, zeigt die App nur das Schlüssel-Feld.
+  Freigaben überleben ein Update nur mit Volume. Optional `ACCESS_NOTIFY_URL` (Hinweis bei neuer Anfrage).
+- **Persönlicher Link:** `node scripts/freigabe.mjs` öffnet die Seite und zeigt den Hash. Geheimnis: `~/.spendito/freigabe.json`.
+- **Nie loggen:** Prompt und Antwort enthalten Spendernamen.
 
 ## Einrichtungshilfe und Übergabe
 

@@ -26,7 +26,8 @@ Eine moderne Finanz-App für Hunde-Rettungsvereine zur automatischen Kategorisie
 
 - **KI-Überprüfung (Google Gemini)**
   - Prüft unsichere Kategorisierungen, Vorschläge einzeln oder gesammelt übernehmen
-  - Ohne API-Key: Prüfung mit den gelernten Regeln (wird angezeigt)
+  - Zugang anfragen und freigeben lassen oder eigenen API-Key eintragen
+  - Ohne Zugang: Prüfung mit den gelernten Regeln (wird angezeigt)
 
 - **Datenquellen**
   - Volksbank: CSV-Import (Einstellungen → Kontoverbindungen)
